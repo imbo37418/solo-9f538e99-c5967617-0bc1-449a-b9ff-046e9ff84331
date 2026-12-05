@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工件三分类复判台 · 两路名额调度</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">三判</div>
+      <div class="brand-text">
+        <h1>工件三分类复判台</h1>
+        <p>三款 NumPy 内置权重分类器 · 推理机全局仅两个名额 · 两票一致立即回报 · 到期未凑齐转人工复检</p>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="clock" class="clock">--:--:--</span>
+      <span id="conn" class="conn ok">轮询正常</span>
+      <button id="btn-reset" class="btn ghost" type="button">清空记录</button>
+    </div>
+  </header>
+
+  <section class="slots-bar" aria-label="推理名额占用">
+    <div class="slots-head">
+      <h2>推理机名额（全工件共享 2 路，推理实际退出才腾位）</h2>
+      <span id="slot-summary" class="slot-summary">占用 0/2 · 队列等待 0</span>
+    </div>
+    <div id="slots-inner" class="slots-inner"></div>
+  </section>
+
+  <main class="layout">
+    <aside class="col left">
+      <section class="card">
+        <h2><span class="step-no">1</span>提交工件特征与判定时限</h2>
+        <div id="feature-form" class="feature-grid"></div>
+        <div class="form-row">
+          <label class="limit-label" for="deadline">判定时限（秒，自收件时刻起算）
+            <input id="deadline" type="number" min="0.2" max="3600" step="0.5" value="5">
+          </label>
+        </div>
+        <div id="preset-row" class="preset-row"></div>
+        <button id="btn-submit" class="btn primary big" type="button">提交复判 · 同时派发三路</button>
+        <div id="submit-msg" class="form-msg" role="status"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-no">2</span>各路延时 / 模拟故障</h2>
+        <div id="route-config" class="route-config"></div>
+        <button id="btn-apply-config" class="btn primary" type="button">应用路线设置</button>
+        <p class="hint">延时覆盖该路一次推理的完整占位时长；选「模拟故障」后该路在延时结束时抛错退出，同样释放名额。设置对随后开始的任务生效。</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-no">3</span>实测场景一键复现</h2>
+        <div class="scn-grid">
+          <button class="btn scn" data-scn="two" type="button">两票判件</button>
+          <button class="btn scn" data-scn="contend" type="button">两件争用</button>
+          <button class="btn scn" data-scn="timeout" type="button">超时未退出</button>
+          <button class="btn scn" data-scn="late" type="button">迟到票不改结果</button>
+        </div>
+        <p class="hint">四个场景对应 <code>tests/run_checks.py</code> 的自动化实测；真实运行数据见 <code>docs/实测记录.md</code>。</p>
+      </section>
+    </aside>
+
+    <section class="col center">
+      <section class="card jobs-card">
+        <h2>工件复判明细 <span id="job-count" class="count-pill">0 件</span></h2>
+        <div id="jobs" class="jobs">
+          <div class="empty">尚无工件提交。在左侧填入特征（或选预置样本）后点击「提交复判」。</div>
+        </div>
+      </section>
+    </section>
+
+    <aside class="col right">
+      <section class="card reports-card">
+        <h2>回报先后顺序 <span id="report-count" class="count-pill">0 次</span></h2>
+        <ol id="reports" class="reports">
+          <li class="empty-li">还没有产生回报</li>
+        </ol>
+      </section>
+      <section class="card events-card">
+        <h2>调度事件流（最新在上）</h2>
+        <div id="events" class="events">
+          <div class="empty">等待事件…</div>
+        </div>
+      </section>
+      <section class="card models-card">
+        <h2>内置二分类权重（NumPy 实际推理）</h2>
+        <div id="models" class="models"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    本地网页演示 · Flask + NumPy + ThreadPoolExecutor(2) · Docker Compose 启动：
+    <code>docker compose up --build</code> → http://localhost:8000
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

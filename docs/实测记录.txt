@@ -1,0 +1,77 @@
+==============================================================================
+工件三分类复判台 · 交付前实测
+时间: 2026-12-05 01:36:49  Python: 3.11.2
+服务: http://127.0.0.1:56847  (python -m app.web, cwd=/workspace)
+==============================================================================
+
+[模型自检] 内置权重对预置样本的 NumPy 推理标签：
+  - clear_pass      c1=1(合格)  c2=1(合格)  c3=1(合格)
+  - clear_fail      c1=0(不合格)  c2=0(不合格)  c3=0(不合格)
+  - split           c1=1(合格)  c2=0(不合格)  c3=1(合格)
+  - late_disagree   c1=0(不合格)  c2=0(不合格)  c3=1(合格)
+
+[PASS] S0-健康检查 /api/health  | 服务子进程已启动
+[PASS] S0-首页 HTML 可访问且含标题  | HTTP 200
+[PASS] S0-资源 /static/app.js  | 19286 bytes
+[PASS] S0-资源 /static/style.css  | 17685 bytes
+[PASS] S0-资源 /api/meta  | 1209 bytes
+
+----- S1 两票判件（clear_pass，三路低延时） -----
+[PASS] S1-设计前提：三路对 clear_pass 一致  | {'c1': 1, 'c2': 1, 'c3': 1}
+[PASS] S1-工件状态为 reported  | status=reported
+[PASS] S1-回报结论与 NumPy 权重一致  | result=1 expected=1
+[PASS] S1-回报序号为全局第 1 号（新服务）  | report_seq=1
+[PASS] S1-至少两条路线形成一致票  | consensus=['c1', 'c2']
+[PASS] S1-完成票均有起止时间与耗时  | 完成 2 路
+[PASS] S1-收件后 1s 内立即回报  | 回报延迟 102 ms
+[PASS] S1-全部任务退出后名额归零  | active=0
+
+----- S2 两件争用（A 先提交 0.15s 后提交 B，各路延时 1.5s） -----
+[PASS] S2-采样期间并发名额从不超过 2  | 采样 95 次，峰值占用 2/2
+[PASS] S2-两个名额确实同时被占用过  | 峰值=2
+[PASS] S2-A 件提交后 0.6s 内即有路线开跑  | A 最早启动偏移 1 ms
+[PASS] S2-B 件最早路线被 A 占名额阻塞（相对 A 收件 >=0.9s 才启动）  | B 最早启动相对 A 收件 1.50s；B 收件偏移 1.35s
+[PASS] S2-B 存在路线排队约 2s 以上才启动（三件任务+两件争用）  | B 最晚启动相对自身收件 2.85s
+[PASS] S2-A 早于 B 回报（回报序号递增）  | A seq=2 B seq=3
+[PASS] S2-回报顺序列表包含 A 后 B 且序号连续  | reports=[(1, 'J0001'), (2, 'J0002'), (3, 'J0003')]
+[PASS] S2-争用结束后所有推理实际退出、名额释放  | active=0 queue=0
+
+----- S3 超时未退出（C1/C2 快而分歧，C3 延时 4s，时限 1s） -----
+[PASS] S3-设计前提：split 样 C1/C2 标签分歧  | {'c1': 1, 'c2': 0, 'c3': 1}
+[PASS] S3-到期后工件标记为待人工复检  | status=manual reason=时限到达：已返回 2 票但未形成两票一致（不合格 1 票 / 合格 1 票）；C3 仍在推理中，其迟到结果将仅记录
+[PASS] S3-超时时刻慢路线 C3 仍在 running（推理未退出）  | c3 status=running started=01:36:55.909
+[PASS] S3-C3 未退出前名额仍被占用（active=1 且含该路线）  | active=1 [{'job_id': 'J0004', 'route_id': 'c3', 'started_at': 1796434615.9096255}]
+[PASS] S3-C1/C2 已快速返回且结论分歧（故未凑齐一致票）  | c1/c2=['done', 'done']
+[PASS] S3-C3 实际退出后记录了起止与约 4s 耗时  | duration=4000 ms label=1
+[PASS] S3-C3 迟到票被标记 late 且不改变人工复检结论  | late=True status=manual
+[PASS] S3-C3 退出后名额才释放（active=0）且未产生回报  | active=0 reports 3->3
+
+----- S4 迟到票不改结果（C1=C2=FAIL 快，C3=PASS 慢 3s） -----
+[PASS] S4-设计前提：C1=C2 且与 C3 相反  | {'c1': 0, 'c2': 0, 'c3': 1}
+[PASS] S4-C1/C2 两票一致快速回报不合格  | result=0 consensus=['c1', 'c2'] latency=151ms
+[PASS] S4-慢 C3 最终给出相反票且被记为迟到  | c3 label=1 late=True
+[PASS] S4-迟到票到达后结果 / 回报序号 / 回报时刻均未改变  | result=0 seq=4
+
+----- S5 模拟故障与入参校验 -----
+[PASS] S5-C1 注入故障后状态 error 并记录原因  | error=RuntimeError: 模拟故障：该路线推理进程异常退出（注入故障）
+[PASS] S5-C2/C3 正常两票一致仍完成回报  | consensus=['c2', 'c3']
+[PASS] S5-特征长度非法返回 400  | features 必须是长度为 6 的数字数组
+[PASS] S5-时限越界返回 400  | deadline_sec 允许范围为 [0.2, 3600] 秒
+[PASS] S5-未知路线返回 400  | 未知路线: c9
+[PASS] S5-延时越界返回 400  | c1 delay_sec 允许范围 [0, 120] 秒
+
+----- S6 争用中到期：Y 件排队的三路必须取消派发 -----
+[PASS] S6-排队中的 Y 件 0.5s 时限到期转待人工复检  | reason=时限到达：三路推理均未返回，无法形成两票一致
+[PASS] S6-Y 的三路均未开始即取消（尚未运行的模型不再派发）  | {'c1': 'cancelled', 'c2': 'cancelled', 'c3': 'cancelled'}
+[PASS] S6-Y 取消时未占用推理名额  | active=[{'job_id': 'J0007', 'route_id': 'c1', 'started_at': 1796434623.3060439}, {'job_id': 'J0007', 'route_id': 'c2', 'started_at': 1796434623.306165}]
+[PASS] S6-两个名额仍被先提交 X 件实际运行的路线占用（退出才腾位）  | active=[('J0007', 'c1'), ('J0007', 'c2')]
+[PASS] S6-X 件长推理实际退出、名额释放后正常两票回报  | X status=reported seq=6 active=0
+
+----- S7 /api/reset 清空记录与序号 -----
+[PASS] S7-reset 返回 200  | {'ok': True}
+[PASS] S7-工件与回报记录已清空  | jobs=0 reports=0
+[PASS] S7-清空后新工件号与回报序号从 1 重新开始且正常回报  | id=J0001 seq=1
+
+==============================================================================
+实测断言合计 47 项：PASS 47，FAIL 0
+==============================================================================

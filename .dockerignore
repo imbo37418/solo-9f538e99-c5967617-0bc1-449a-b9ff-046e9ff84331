@@ -1,0 +1,10 @@
+.git
+.gitignore
+docs/
+tests/
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+.pydeps/
+.DS_Store

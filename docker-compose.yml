@@ -1,0 +1,21 @@
+services:
+  recheck-workbench:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: classifier-recheck-workbench:1.0
+    container_name: classifier-recheck
+    ports:
+      - "8000:8000"
+    environment:
+      - TZ=Asia/Shanghai
+      - PORT=8000
+      - HOST=0.0.0.0
+    restart: unless-stopped
+    # 内存态演示应用；如需保留记录可挂载卷，但当前版本不落盘。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status == 200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
